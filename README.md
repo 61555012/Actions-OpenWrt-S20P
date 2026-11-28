@@ -14,8 +14,8 @@ A template for building OpenWrt with GitHub Actions
 
 | 版本 | 工作流 | 源码 | 分支 | 设备 | 关键特性 |
 |------|--------|------|------|------|----------|
-| **25.12** | `s20p-25.12-chasey.yml` | chasey-dev/immortalwrt-mt798x-rebase | `25.12` | `clx_s20p` | 闭源 MTK WiFi + HNAT/WARP、OAF 识别内核（用户列表插件）、首页 CPU 实时采样 |
-| **6.6 padavanonly** | `s20p-6.6-padavanonly.yml` | Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly | `openwrt-24.10-6.6` | `supergateway_s20p` | 插件精简（最新 argon + 主题设置 / 用户列表 / diskman / upnp）、闭源 MTK WiFi + HNAT/WARP、首页 CPU 实时采样 |
+| **25.12** | `s20p-25.12-chasey.yml` | chasey-dev/immortalwrt-mt798x-rebase | `25.12` | `clx_s20p` | 闭源 MTK WiFi + HNAT/WARP、OAF 识别内核（用户列表插件）、LuCI 首页保持上游默认 |
+| **6.6 padavanonly** | `s20p-6.6-padavanonly.yml` | Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly | `openwrt-24.10-6.6` | `supergateway_s20p` | 插件精简（最新 argon + 主题设置 / 用户列表 / diskman / upnp）、闭源 MTK WiFi + HNAT/WARP、LuCI 首页保持上游默认 |
 
 目录约定：
 
@@ -38,21 +38,14 @@ files/                                   # 公共文件, 构建时合并进固�
 - **argon 主题统一拉取 jerrykuku/luci-theme-argon `v3.1.1`**（v3 起设置页已并入主题包），构建前会清掉源码/feeds 里自带的旧版，避免同名包冲突。
   - 默认值：登录页样式 `居中卡片(centered)`、壁纸来源 `Bing`（同时改 `/etc/config/argon` 与 `uci-defaults`）。
   - 主题 `cascade.css` 只在构建时追加**防火墙「区域」表格**的排版修正（徽标被拉成整列宽色条、顶到单元格边缘），带 `==== s20p:` 标记幂等。
-- **首页为 LuCI 原版**：不改端口状态卡片尺寸、不删「无线」区块、不动 DHCP 租约区块，也不注入自定义概览卡片。
-- **首页 CPU 占用改为实时采样**（`files/` 覆盖上游两个文件，与 Actions-OpenWrt-ponwrt 同一实现）：
-  - 上游 `luci.getCPUUsage` 是 `top -n1 | awk '/^CPU/ {printf("%d%", 100 - $8)}'`，单次运行窗口只有约 0.1 秒，而 **fork `top` + ubus 往返本身**就要吃掉其中一部分，所以空闲时也恒定显示 3~5%，既不归零也不随负载变化。
-  - 改为 `/proc/stat` 增量差分：跨两次调用（前端 3 秒轮询）取差值，再从 busy 里**扣掉 rpcd 处理该 RPC 自身消耗的** `utime+stime+cutime+cstime`（`/proc/self/stat`，ucode 方法在 rpcd 进程内执行），不扣就会被测量动作顶成 1~2% 的固定读数。
-  - 超过 10 秒无调用（关掉页面再打开）丢弃缓存，退化为 200ms 短采样，保证首屏是当前值而不是长期平均。
-  - 前端 `10_system.js` 用 `poll.add(fn, 3)` 只更新 `CPU usage (%)` 那一格；回调先查 `el.isConnected` / `el.offsetParent` / `document.hidden`，页面不可见就不发 RPC。
-  - 页面只显示纯百分比（`0%`），不带 `CPU:` 前缀。实测 4 核：空闲 `0%`，1/2/3/4 核满载 `25% / 50% / 75% / 100%`。
-  - 编译前工作流会校验这两个文件存在、是实时采样版本、无额外前缀、且带轮询与可见性判断。
+- **LuCI 首页保持上游源码默认**：25.12 与 6.6 两个项目都不覆盖 `usr/share/rpcd/ucode/luci` 和 `www/luci-static/resources/view/status/include/10_system.js`，概览页布局、CPU 读数、系统信息卡片等全部使用各自源码自带实现；此前用于实时 CPU 采样的覆盖文件已从 `files/` 移除，工作流中的相关校验也已删除。
 - **mosdns 已移除**（2026-11）：连带去掉 sbwml 26.x golang feed 替换、`luci-app-mosdns`(v5) 与 `v2ray-geodata` 的源码克隆；`configs/25.12` 里三个包显式 `is not set`，工作流编译前有 `absent` 断言防止被基线/feeds 带回来。
 - 已移除 24.10 编译项目与「设备流量 / 在线主机」自定义页面（`client-rates` 采样服务一并删除）。
 - **6.6 padavanonly 编译项目**（`s20p-6.6-padavanonly.yml`）：
   - 源码 `Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly`，分支 `openwrt-24.10-6.6`（内核 6.6），设备 `supergateway_s20p`，target `mediatek/filogic`；config 的 MTK WiFi / WARP 选项沿用 24.10 参考配置写法。
   - 插件按 25.12 项目裁剪：只保留**最新版 argon + 主题设置、用户列表（`luci-app-oaf-lite`）、diskman、upnp**，外加防火墙与 MTK WiFi / HNAT 基础包；passwall / openclash / ssr-plus / ttyd / dockerman / aurora 等显式关闭，工作流里的 `Verify minimal plugin set` 会拦截被 feeds 默认值带回来的多余插件。
   - argon 同样拉取 `jerrykuku/luci-theme-argon` v3.1.1（主题设置已并入主题包），构建前清掉源码 / feeds 自带旧版；默认居中登录页 + Bing 壁纸，防火墙表格样式修正沿用。
-  - 首页 CPU 实时采样由公共 `files/` 覆盖层提供（与 25.12 同一实现），新工作流同样校验覆盖文件存在、采样实现与 3 秒轮询 / 页面不可见停采。
+  - LuCI 首页同样保持 padavanonly 上游源码默认（见上方全局说明），工作流里保留一条防御性清理，防止自定义覆盖文件被重新加回。
   - 6.6 源码 DTS 原生已把 2.5G 口 LED 修成 `0x321b`，不再注入 6.12 内核补丁，DIY 只做配置检查。
 
 ## Usage
