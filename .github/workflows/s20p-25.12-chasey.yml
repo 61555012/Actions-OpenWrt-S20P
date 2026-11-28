@@ -132,34 +132,7 @@ jobs:
         fi
         echo "✅ 目标机型校验通过: mediatek/filogic/clx_s20p"
 
-    # 校验: overview 的 CPU 占用改成实时采样（files/ 覆盖 rpcd ucode + overview 视图）
-    # 与 Actions-OpenWrt-ponwrt 同一套实现，两边 UI 一致（只显示纯百分比）
-    - name: Verify realtime CPU usage overlay
-      run: |
-        ok=1
-        for f in usr/share/rpcd/ucode/luci \
-                 www/luci-static/resources/view/status/include/10_system.js; do
-          if [ -f "files/$f" ]; then echo "✅ files/$f"; else echo "❌ 缺少 files/$f"; ok=0; fi
-        done
-        if grep -q 'function selfTicks' files/usr/share/rpcd/ucode/luci 2>/dev/null &&
-           grep -q "sprintf('%d%%'" files/usr/share/rpcd/ucode/luci 2>/dev/null; then
-          echo "✅ getCPUUsage 为实时采样（已扣除采样器自身占用）"
-        else
-          echo "❌ files/usr/share/rpcd/ucode/luci 不是实时 CPU 采样版本"; ok=0
-        fi
-        if grep -q 'PPE:' files/usr/share/rpcd/ucode/luci 2>/dev/null ||
-           grep -q "sprintf('CPU" files/usr/share/rpcd/ucode/luci 2>/dev/null; then
-          echo "❌ CPU 行带了额外前缀（应只显示 0% 这样的纯百分比）"; ok=0
-        else
-          echo "✅ CPU 行只显示纯百分比（无 CPU: / PPE 前缀）"
-        fi
-        if grep -q 'poll.add' files/www/luci-static/resources/view/status/include/10_system.js 2>/dev/null &&
-           grep -q 'document.hidden' files/www/luci-static/resources/view/status/include/10_system.js 2>/dev/null; then
-          echo "✅ overview 的 CPU 行 3 秒轮询 + 页面不可见时停采"
-        else
-          echo "❌ 10_system.js 缺少轮询或可见性判断"; ok=0
-        fi
-        [ "$ok" = "1" ] || exit 1
+    # 首页保持上游源码默认: 不覆盖 LuCI 概览页与 rpcd ucode luci, 无需校验自定义覆盖
 
     # 校验: mosdns 已移除（连带 Go 工具链替换与 v2ray-geodata），不能被带回来
     - name: Verify mosdns removed
