@@ -643,7 +643,9 @@ local function device_band(dev)
 	if wl_band[dev] and now - wl_band_at < 600 then
 		return wl_band[dev]
 	end
-	local info = ubus_json(string.format("iwinfo info '%s'", dev))
+		-- ubus iwinfo 必须用 JSON 参数 {"device":name}，裸设备名会返回空结果，
+	-- 导致 assoclist/info 取不到数据：信号列/速率行全空。
+local info = ubus_json(string.format("iwinfo info %q", string.format('{"device":"%s"}', dev)))
 	local band
 	if info and tonumber(info.frequency) then
 		local mhz = tonumber(info.frequency)
@@ -675,7 +677,7 @@ function M.wireless()
 		if type(dev) == "string" and dev:sub(1, 5) ~= "apcli" then
 			support = true
 			local band = device_band(dev)
-			local al = ubus_json(string.format("iwinfo assoclist '%s'", dev))
+			local al = ubus_json(string.format("iwinfo assoclist %q", string.format('{"device":"%s"}', dev)))
 			for _, st in ipairs((al and al.results) or {}) do
 				local mac = tostring(st.mac or ""):upper()
 				if mac ~= "" then
