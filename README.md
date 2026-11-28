@@ -15,7 +15,7 @@ A template for building OpenWrt with GitHub Actions
 | 版本 | 工作流 | 源码 | 分支 | 设备 | 关键特性 |
 |------|--------|------|------|------|----------|
 | **25.12** | `s20p-25.12-chasey.yml` | chasey-dev/immortalwrt-mt798x-rebase | `25.12` | `clx_s20p` | 闭源 MTK WiFi + HNAT/WARP、OAF 识别内核（用户列表插件）、LuCI 首页保持上游默认 |
-| **6.6 padavanonly** | `s20p-6.6-padavanonly.yml` | Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly | `openwrt-24.10-6.6` | `supergateway_s20p` | 插件精简（最新 argon + 主题设置 / 用户列表 / diskman / upnp）、闭源 MTK WiFi + HNAT/WARP、LuCI 首页保持上游默认 |
+| **24.10** | `s20p-6.6-padavanonly.yml` | Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly | `openwrt-24.10-6.6` | `supergateway_s20p` | 插件精简（最新 argon + 主题设置 / 用户列表 / diskman / upnp）、闭源 MTK WiFi + HNAT/WARP、LuCI 首页保持上游默认 |
 
 目录约定：
 
@@ -40,8 +40,8 @@ files/                                   # 公共文件, 构建时合并进固�
   - 主题 `cascade.css` 只在构建时追加**防火墙「区域」表格**的排版修正（徽标被拉成整列宽色条、顶到单元格边缘），带 `==== s20p:` 标记幂等。
 - **LuCI 首页保持上游源码默认**：25.12 与 6.6 两个项目都不覆盖 `usr/share/rpcd/ucode/luci` 和 `www/luci-static/resources/view/status/include/10_system.js`，概览页布局、CPU 读数、系统信息卡片等全部使用各自源码自带实现；此前用于实时 CPU 采样的覆盖文件已从 `files/` 移除，工作流中的相关校验也已删除。
 - **mosdns 已移除**（2026-11）：连带去掉 sbwml 26.x golang feed 替换、`luci-app-mosdns`(v5) 与 `v2ray-geodata` 的源码克隆；`configs/25.12` 里三个包显式 `is not set`，工作流编译前有 `absent` 断言防止被基线/feeds 带回来。
-- 已移除 24.10 编译项目与「设备流量 / 在线主机」自定义页面（`client-rates` 采样服务一并删除）。
-- **6.6 padavanonly 编译项目**（`s20p-6.6-padavanonly.yml`）：
+- 已移除旧的 24.10 编译项目（现由下方 24.10 项目替代）与「设备流量 / 在线主机」自定义页面（`client-rates` 采样服务一并删除）。
+- **24.10 编译项目**（原 6.6 padavanonly，内核 6.6；`s20p-6.6-padavanonly.yml`）：
   - 源码 `Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly`，分支 `openwrt-24.10-6.6`（内核 6.6），设备 `supergateway_s20p`，target `mediatek/filogic`；config 的 MTK WiFi / WARP 选项沿用 24.10 参考配置写法。
   - 插件按 25.12 项目裁剪：只保留**最新版 argon + 主题设置、用户列表（`luci-app-oaf-lite`）、diskman、upnp**，外加防火墙与 MTK WiFi / HNAT 基础包；passwall / openclash / ssr-plus / ttyd / dockerman / aurora 等显式关闭，工作流里的 `Verify minimal plugin set` 会拦截被 feeds 默认值带回来的多余插件。
   - argon 同样拉取 `jerrykuku/luci-theme-argon` v3.1.1（主题设置已并入主题包），构建前清掉源码 / feeds 自带旧版；默认居中登录页 + Bing 壁纸，防火墙表格样式修正沿用。
