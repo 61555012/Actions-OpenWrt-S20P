@@ -79,6 +79,22 @@ local function lite_user(mac)
 	return nil
 end
 
+-- 主路径（oaf-flowd 快照）也要带无线字段：之前只有 ubus 兜底分支
+-- 调 wireless_user，快照在时列表页信号列和详情页速率行永远拿不到数据。
+local function attach_wireless(row)
+	if not (traffic and type(row) == "table") then return end
+	local mac = tostring(row.mac or "")
+	if mac == "" then return end
+	local ok, w = pcall(traffic.wireless_user, mac)
+	if ok and type(w) == "table" then
+		row.rssi        = w.rssi
+		row.band        = w.band
+		row.wifi_ifname = w.ifname
+		row.tx_rate     = w.tx_rate
+		row.rx_rate     = w.rx_rate
+	end
+end
+
 local function fwx(api, data)
 	data = data or {}
 	local mac = tostring(data.mac or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -91,6 +107,7 @@ local function fwx(api, data)
 			if type(row) == "table" then
 				local nm = nicks[tostring(row.mac or ""):upper()]
 				if nm then row.nickname = nm end
+				attach_wireless(row)
 			end
 		end
 		return { code = 2000, data = { list = list, total_num = #list } }
@@ -103,6 +120,7 @@ local function fwx(api, data)
 		local nicks = lite_json(NICKNAME_FILE) or {}
 		out.nickname = nicks[mac:upper()] or out.nickname or ""
 		out.ipv6 = out.ipv6 or out.ip6 or ""
+		attach_wireless(out)
 		return { code = 2000, data = out }
 
 	elseif api == "get_system_base_info" then
