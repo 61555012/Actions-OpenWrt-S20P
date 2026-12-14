@@ -199,4 +199,22 @@ else
   echo "    [警告] 未找到 argon cascade.css, 跳过"
 fi
 
+echo "==== [diy-part2] 修复 mt_wifi: delete_saeinstance_entry 缺少原型 ===="
+# 上游 022-fix-saenguine.patch 在 mgmt_entrytb.c 中调用了 delete_saeinstance_entry(),
+# 并在 security/sae.c 中定义了它, 但漏了在 sae.h 中声明原型。
+# kernel 6.6 开启 -Werror=implicit-function-declaration, 会以隐式声明错误编译失败。
+SAE_H="package/mtk/drivers/mt_wifi/src/mt_wifi/embedded/include/security/sae.h"
+if [ -f "$SAE_H" ]; then
+  if grep -q 'delete_saeinstance_entry' "$SAE_H"; then
+    echo "    已含 delete_saeinstance_entry 原型, 跳过"
+  else
+    sed -i '/^VOID delete_sae_instance(/i VOID delete_saeinstance_entry(IN SAE_CFG *pSaeCfg, IN MAC_TABLE_ENTRY *pEntry);' "$SAE_H"
+    grep -q 'delete_saeinstance_entry' "$SAE_H" \
+      && echo "    已在 sae.h 补充 delete_saeinstance_entry 原型" \
+      || { echo "    [错误] 补充原型失败"; exit 1; }
+  fi
+else
+  echo "    [警告] 未找到 $SAE_H, 跳过 (请检查上游路径是否变化)"
+fi
+
 echo "==== [diy-part2] 完成 ===="
